@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Matrícula y Gestión de Alumnos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            display: flex;
+            gap: 2rem;
+            max-width: 1200px;
+            margin: 4rem auto;
+            flex-wrap: wrap;
+        }
+        .card {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .form-card {
+            flex: 1;
+            min-width: 350px;
+        }
+        .list-card {
+            flex: 2;
+            min-width: 550px;
+        }
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        th, td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        th {
+            background-color: #f9fafb;
+            font-weight: 600;
+            color: #1f2937;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .btn-primary {
+            background-color: #4f46e5;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #4338ca;
+        }
+        .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+        .btn-edit {
+            background-color: #3b82f6;
+            color: white;
+            margin-right: 0.5rem;
+        }
+        .btn-edit:hover {
+            background-color: #2563eb;
+        }
+        .message-success {
+            background-color: #d1fae5;
+            color: #065f46;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-top: 1rem;
+            font-weight: 600;
+        }
+        .message-error {
+            background-color: #fee2e2;
+            color: #991b1b;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-top: 1rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="text-3xl font-bold text-center mt-8 text-gray-800">Sistema de Matrícula y Gestión de Alumnos</h1>
+
+    <div class="container">
+        <!-- Tarjeta de Creación de Alumnos -->
+        <div class="form-card card">
+            <h2 class="text-2xl font-semibold mb-6 text-gray-700">Crear Nuevo Alumno</h2>
+            <form id="create-alumno-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Nombre:</label>
+                    <input type="text" id="nombre_alumno" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Apellido:</label>
+                    <input type="text" id="apellido_alumno" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Código (Ej: 190103):</label>
+                    <input type="text" id="codigo_alumno" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Fecha Nacimiento (AAAA-MM-DD):</label>
+                    <input type="date" id="fecha_nacimiento_alumno" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                </div>
+                <button type="submit" class="btn btn-primary w-full">Crear Alumno</button>
+                <div id="alumno-message" class="mt-2"></div>
+            </form>
+        </div>
+
+        <!-- Tarjeta de Matrícula / Edición -->
+        <div class="form-card card">
+            <h2 class="text-2xl font-semibold mb-6 text-gray-700">Matricular / Editar Matrícula <span id="edit-indicator">📝</span></h2>
+            <form id="matricula-form" class="space-y-4">
+                <!-- Campo oculto para saber si estamos editando -->
+                <input type="hidden" id="matricula_id_to_edit">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Seleccionar Alumno:</label>
+                    <select id="select-alumno" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"></select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Seleccionar Profesor:</label>
+                    <select id="select-profesor" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"></select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Nombre del Curso:</label>
+                    <input type="text" id="input-curso" placeholder="Ej: Álgebra Lineal" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border">
+                </div>
+
+                <div class="flex space-x-2">
+                    <button type="submit" id="submit-matricula-btn" class="btn btn-primary flex-1">Matricular Alumno</button>
+                    <button type="button" id="cancel-edit-btn" class="btn bg-gray-500 text-white hidden flex-1">Cancelar Edición</button>
+                </div>
+                
+                <div id="matricula-message" class="mt-2"></div>
+            </form>
+        </div>
+
+        <!-- Tarjeta de Listado de Alumnos y Matrículas -->
+        <div class="list-card card">
+            <h2 class="text-2xl font-semibold mb-6 text-gray-700">Lista de Estudiantes y Matrículas</h2>
+            <div class="overflow-x-auto">
+                <table id="alumnos-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Código</th>
+                            <th>Nombre Completo</th>
+                            <th>Curso</th>
+                            <th>Profesor</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Filas de la tabla se insertarán aquí -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // CAMBIO: Se elimina la variable API_BASE_URL y se codifica la ruta absoluta "/api/" directamente en las llamadas fetch.
+        // Esto resuelve los problemas de 'Failed to parse URL' en entornos de ejecución complejos.
+        
+        // Estado para almacenar datos y manejar la edición
+        let alumnosData = [];
+        let profesoresData = [];
+        let matriculasData = []; // Almacenará todas las matrículas planas para facilitar la edición
+        let isEditing = false;
+
+
+        // --- UTILIDADES DE UI ---
+
+        function displayMessage(containerId, message, type) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = `<div class="message-${type}">${message}</div>`;
+            setTimeout(() => { container.innerHTML = ''; }, 5000);
+        }
+
+        function formatErrors(errorObject) {
+            let messages = [];
+            for (const [field, errors] of Object.entries(errorObject)) {
+                // Mapea 'alumno_id' a 'Alumno' y 'profesor_id' a 'Profesor' para mensajes amigables
+                const fieldName = field.replace('_id', '').charAt(0).toUpperCase() + field.slice(1).replace('_id', '');
+                messages.push(`${fieldName}: ${errors.join(', ')}`);
+            }
+            return messages.join('<br>');
+        }
+
+        function toggleEditMode(editing, matriculaId = null, alumnoId = null, profesorId = null, curso = '') {
+            isEditing = editing;
+            const submitBtn = document.getElementById('submit-matricula-btn');
+            const cancelBtn = document.getElementById('cancel-edit-btn');
+            const editIndicator = document.getElementById('edit-indicator');
+            const selectAlumno = document.getElementById('select-alumno');
+
+            if (editing) {
+                editIndicator.innerHTML = '✏️ Editando Matrícula';
+                submitBtn.textContent = 'Guardar Cambios';
+                cancelBtn.classList.remove('hidden');
+                selectAlumno.disabled = true; // No se cambia el alumno en la edición de matrícula
+                document.getElementById('matricula_id_to_edit').value = matriculaId;
+                document.getElementById('select-alumno').value = alumnoId;
+                document.getElementById('select-profesor').value = profesorId;
+                document.getElementById('input-curso').value = curso;
+                
+                // Mueve la vista al formulario de edición
+                document.getElementById('matricula-form').scrollIntoView({ behavior: 'smooth' });
+
+            } else {
+                editIndicator.innerHTML = '📝';
+                submitBtn.textContent = 'Matricular Alumno';
+                cancelBtn.classList.add('hidden');
+                selectAlumno.disabled = false;
+                document.getElementById('matricula_id_to_edit').value = '';
+                document.getElementById('matricula-form').reset();
+            }
+        }
+        
+        document.getElementById('cancel-edit-btn').addEventListener('click', () => {
+            toggleEditMode(false);
+        });
+
+
+        // --- CARTA DE CREACIÓN DE ALUMNO ---
+
+        document.getElementById('create-alumno-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nombre = document.getElementById('nombre_alumno').value;
+            const apellido = document.getElementById('apellido_alumno').value;
+            const codigo = document.getElementById('codigo_alumno').value;
+            const fecha_nacimiento = document.getElementById('fecha_nacimiento_alumno').value;
+
+            const payload = { nombre, apellido, codigo, fecha_nacimiento };
+
+            try {
+                // RUTA ABSOLUTA CODIFICADA
+                const response = await fetch("/api/alumnos/", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    displayMessage('alumno-message', `¡Alumno ${result.nombre} ${result.apellido} creado con éxito!`, 'success');
+                    document.getElementById('create-alumno-form').reset();
+                    // Recargar datos y actualizar Select
+                    await loadDataAndRender(); 
+                } else {
+                    displayMessage('alumno-message', `Error al crear alumno: ${formatErrors(result)}`, 'error');
+                }
+            } catch (error) {
+                displayMessage('alumno-message', `Error de conexión: ${error.message}`, 'error');
+            }
+        });
+
+
+        // --- CARTA DE MATRICULACIÓN / EDICIÓN ---
+
+        document.getElementById('matricula-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const alumnoId = document.getElementById('select-alumno').value;
+            const profesorId = document.getElementById('select-profesor').value;
+            const curso = document.getElementById('input-curso').value;
+            const matriculaId = document.getElementById('matricula_id_to_edit').value;
+
+            // Este es el payload CLAVE, que usa los IDs que el serializador espera
+            const payload = {
+                alumno_id: parseInt(alumnoId),
+                profesor_id: parseInt(profesorId),
+                curso: curso,
+            };
+
+            const method = isEditing ? 'PUT' : 'POST';
+            // RUTA ABSOLUTA CODIFICADA
+            const url = isEditing ? `/api/matricular/${matriculaId}/` : "/api/matricular/";
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    const action = isEditing ? 'actualizada' : 'creada';
+                    displayMessage('matricula-message', `¡Matrícula ${action} con éxito!`, 'success');
+                    toggleEditMode(false); // Sale de modo edición
+                    await loadDataAndRender(); 
+                } else {
+                    // Muestra el error de validación del backend (ej: alumno ya matriculado)
+                    displayMessage('matricula-message', `Error al procesar: ${formatErrors(result)}`, 'error');
+                }
+            } catch (error) {
+                displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
+            }
+        });
+
+
+        // --- LÓGICA DE LA TABLA ---
+
+        function renderAlumnosTable(alumnos) {
+            const tbody = document.querySelector('#alumnos-table tbody');
+            tbody.innerHTML = '';
+            matriculasData = []; // Limpiar para el rellenado
+
+            alumnos.forEach(alumno => {
+                const nombreCompleto = `${alumno.nombre} ${alumno.apellido}`;
+                
+                // Si el alumno no tiene matrículas, crea una fila simple
+                if (!alumno.matricula_set || alumno.matricula_set.length === 0) {
+                    const row = tbody.insertRow();
+                    row.innerHTML = `
+                        <td>${alumno.id}</td>
+                        <td>${alumno.codigo}</td>
+                        <td>${nombreCompleto}</td>
+                        <td>--- Sin Curso ---</td>
+                        <td>N/A</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="handleDeleteAlumno(${alumno.id})">Eliminar Alumno</button></td>
+                    `;
+                } else {
+                    // Para cada matrícula, creamos una fila (o la primera usa los datos del alumno)
+                    alumno.matricula_set.forEach((matricula, index) => {
+                        matriculasData.push(matricula); // Guardar para edición
+                        
+                        const profesorNombre = matricula.profesor ? `${matricula.profesor.nombre} ${matricula.profesor.apellido}` : 'N/A';
+                        
+                        const row = tbody.insertRow();
+                        
+                        // Solo mostramos ID, Código y Nombre en la primera fila de un alumno con varias matrículas
+                        if (index === 0) {
+                            row.innerHTML += `
+                                <td>${alumno.id}</td>
+                                <td>${alumno.codigo}</td>
+                                <td>${nombreCompleto}</td>
+                            `;
+                        } else {
+                            // Celdas vacías para las matrículas subsiguientes
+                            row.innerHTML += `<td></td><td></td><td></td>`;
+                        }
+                        
+                        // Celdas específicas de la matrícula
+                        row.innerHTML += `
+                            <td>${matricula.curso}</td>
+                            <td>${profesorNombre}</td>
+                            <td>
+                                <button class="btn btn-edit btn-sm" onclick="handleEditMatricula(${matricula.id}, ${alumno.id})">Editar Matrícula</button>
+                                <button class="btn btn-danger btn-sm" onclick="handleDeleteMatricula(${matricula.id})">Eliminar Matrícula</button>
+                            </td>
+                        `;
+                        
+                        // Si el alumno tiene múltiples matrículas, fusiona las celdas del alumno
+                        if (alumno.matricula_set.length > 1 && index === 0) {
+                             row.cells[0].rowSpan = alumno.matricula_set.length;
+                             row.cells[1].rowSpan = alumno.matricula_set.length;
+                             row.cells[2].rowSpan = alumno.matricula_set.length;
+                        }
+                    });
+                }
+            });
+        }
+
+
+        // --- HANDLERS DE ACCIÓN ---
+
+        async function handleDeleteAlumno(alumnoId) {
+            if (!confirm(`¿Está seguro de eliminar al Alumno con ID ${alumnoId}? Esto eliminará también todas sus matrículas asociadas.`)) return;
+
+            try {
+                // RUTA ABSOLUTA CODIFICADA
+                const response = await fetch(`/api/alumnos/${alumnoId}/`, {
+                    method: 'DELETE',
+                });
+
+                if (response.ok) {
+                    displayMessage('matricula-message', `Alumno ${alumnoId} y sus matrículas eliminados con éxito.`, 'success');
+                    await loadDataAndRender();
+                } else {
+                    displayMessage('matricula-message', `Error al eliminar alumno: El servidor respondió con ${response.status}`, 'error');
+                }
+            } catch (error) {
+                displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
+            }
+        }
+
+        async function handleDeleteMatricula(matriculaId) {
+            if (!confirm(`¿Está seguro de eliminar la Matrícula con ID ${matriculaId}?`)) return;
+
+            try {
+                // RUTA ABSOLUTA CODIFICADA
+                const response = await fetch(`/api/matricular/${matriculaId}/`, {
+                    method: 'DELETE',
+                });
+
+                if (response.ok) {
+                    displayMessage('matricula-message', `Matrícula ${matriculaId} eliminada con éxito.`, 'success');
+                    await loadDataAndRender();
+                } else {
+                    displayMessage('matricula-message', `Error al eliminar matrícula: El servidor respondió con ${response.status}`, 'error');
+                }
+            } catch (error) {
+                displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
+            }
+        }
+        
+        // Lógica para cargar los datos en el formulario de edición
+        function handleEditMatricula(matriculaId, alumnoId) {
+            const matricula = matriculasData.find(m => m.id === matriculaId);
+            
+            if (!matricula) {
+                displayMessage('matricula-message', 'Error: No se encontró la matrícula para editar.', 'error');
+                return;
+            }
+
+            // Busca la ID del profesor para el select
+            const profesorId = matricula.profesor ? matricula.profesor.id : '';
+            
+            // Entra en modo edición
+            toggleEditMode(true, matriculaId, alumnoId, profesorId, matricula.curso);
+        }
+
+
+        // --- CARGA DE DATOS INICIAL ---
+
+        async function loadSelects() {
+            try {
+                // Carga de Profesores - RUTA ABSOLUTA CODIFICADA
+                const profResponse = await fetch("/api/profesores/");
+                profesoresData = await profResponse.json();
+                
+                const selectProfesor = document.getElementById('select-profesor');
+                selectProfesor.innerHTML = '<option value="" disabled selected>--- Seleccionar ---</option>';
+                profesoresData.forEach(profesor => {
+                    selectProfesor.innerHTML += `<option value="${profesor.id}">${profesor.nombre} ${profesor.apellido}</option>`;
+                });
+                
+            } catch (error) {
+                console.error("Error al cargar selects:", error);
+                // CAMBIO: Se reporta el error más detallado posible
+                displayMessage('matricula-message', `Error al cargar profesores: ${error.message}`, 'error');
+            }
+        }
+        
+        async function loadAlumnosAndRenderTable() {
+             try {
+                // Carga de Alumnos (Incluye matrículas anidadas) - RUTA ABSOLUTA CODIFICADA
+                const alumResponse = await fetch("/api/alumnos/");
+                alumnosData = await alumResponse.json();
+                
+                // Actualizar el Select de Alumnos
+                const selectAlumno = document.getElementById('select-alumno');
+                selectAlumno.innerHTML = '<option value="" disabled selected>--- Seleccionar ---</option>';
+                alumnosData.forEach(alumno => {
+                    selectAlumno.innerHTML += `<option value="${alumno.id}">${alumno.nombre} ${alumno.apellido}</option>`;
+                });
+                
+                // Renderizar la tabla con todos los datos
+                renderAlumnosTable(alumnosData);
+            } catch (error) {
+                console.error("Error al cargar alumnos:", error);
+                // CAMBIO: Se reporta el error más detallado posible
+                displayMessage('matricula-message', `Error al cargar alumnos y tabla: ${error.message}`, 'error');
+            }
+        }
+        
+        async function loadDataAndRender() {
+            await loadSelects();
+            await loadAlumnosAndRenderTable();
+        }
+
+        window.onload = loadDataAndRender;
+
+    </script>
+</body>
+</html>
