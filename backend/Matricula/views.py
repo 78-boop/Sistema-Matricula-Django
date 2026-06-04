@@ -9,5 +9,5 @@ class ProfesorViewSet(viewsets.ModelViewSet):
     queryset = Profesor.objects.all()
     serializer_class = ProfesorNestedSerializer
 class MatriculaViewSet(viewsets.ModelViewSet):
-    queryset = Matricula.objects.all().order_by('-fecha_Matricula') 
+    queryset = Matricula.objects.all().order_by('-fecha_matricula')
     serializer_class = MatriculaSerializer
