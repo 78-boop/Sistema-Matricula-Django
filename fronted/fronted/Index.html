@@ -257,20 +257,25 @@
             const payload = { nombre, apellido, codigo, fecha_nacimiento };
 
             try {
-                // RUTA ABSOLUTA CODIFICADA
                 const response = await fetch("/api/alumnos/", {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
 
-                const result = await response.json();
+                let result;
+                try {
+                    result = await response.json();
+                } catch (parseError) {
+                    console.error("Failed to parse response as JSON:", parseError);
+                    displayMessage('alumno-message', `Error: respuesta inesperada del servidor (${response.status})`, 'error');
+                    return;
+                }
 
                 if (response.ok) {
                     displayMessage('alumno-message', `¡Alumno ${result.nombre} ${result.apellido} creado con éxito!`, 'success');
                     document.getElementById('create-alumno-form').reset();
-                    // Recargar datos y actualizar Select
-                    await loadDataAndRender(); 
+                    await loadDataAndRender();
                 } else {
                     displayMessage('alumno-message', `Error al crear alumno: ${formatErrors(result)}`, 'error');
                 }
@@ -308,15 +313,21 @@
                     body: JSON.stringify(payload)
                 });
 
-                const result = await response.json();
+                let result;
+                try {
+                    result = await response.json();
+                } catch (parseError) {
+                    console.error("Failed to parse response as JSON:", parseError);
+                    displayMessage('matricula-message', `Error: respuesta inesperada del servidor (${response.status})`, 'error');
+                    return;
+                }
 
                 if (response.ok) {
                     const action = isEditing ? 'actualizada' : 'creada';
                     displayMessage('matricula-message', `¡Matrícula ${action} con éxito!`, 'success');
-                    toggleEditMode(false); // Sale de modo edición
-                    await loadDataAndRender(); 
+                    toggleEditMode(false);
+                    await loadDataAndRender();
                 } else {
-                    // Muestra el error de validación del backend (ej: alumno ya matriculado)
                     displayMessage('matricula-message', `Error al procesar: ${formatErrors(result)}`, 'error');
                 }
             } catch (error) {
@@ -395,19 +406,28 @@
             if (!confirm(`¿Está seguro de eliminar al Alumno con ID ${alumnoId}? Esto eliminará también todas sus matrículas asociadas.`)) return;
 
             try {
-                // RUTA ABSOLUTA CODIFICADA
                 const response = await fetch(`/api/alumnos/${alumnoId}/`, {
                     method: 'DELETE',
                 });
 
                 if (response.ok) {
-                    displayMessage('matricula-message', `Alumno ${alumnoId} y sus matrículas eliminados con éxito.`, 'success');
+                    let msg = `Alumno ${alumnoId} y sus matrículas eliminados con éxito.`;
+                    try {
+                        const result = await response.json();
+                        if (result.detail) msg = result.detail;
+                    } catch (_) { /* response may be empty on 204 */ }
+                    displayMessage('matricula-message', msg, 'success');
                     await loadDataAndRender();
                 } else {
-                    displayMessage('matricula-message', `Error al eliminar alumno: El servidor respondió con ${response.status}`, 'error');
+                    let errorDetail = `El servidor respondió con ${response.status}`;
+                    try {
+                        const result = await response.json();
+                        if (result.detail) errorDetail = result.detail;
+                    } catch (_) { /* non-JSON response */ }
+                    displayMessage('matricula-message', `Error al eliminar alumno: ${errorDetail}`, 'error');
                 }
             } catch (error) {
-                displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
+                displayMessage('matricula-message', `Error de conexión al eliminar alumno: ${error.message}`, 'error');
             }
         }
 
@@ -415,19 +435,28 @@
             if (!confirm(`¿Está seguro de eliminar la Matrícula con ID ${matriculaId}?`)) return;
 
             try {
-                // RUTA ABSOLUTA CODIFICADA
                 const response = await fetch(`/api/matricular/${matriculaId}/`, {
                     method: 'DELETE',
                 });
 
                 if (response.ok) {
-                    displayMessage('matricula-message', `Matrícula ${matriculaId} eliminada con éxito.`, 'success');
+                    let msg = `Matrícula ${matriculaId} eliminada con éxito.`;
+                    try {
+                        const result = await response.json();
+                        if (result.detail) msg = result.detail;
+                    } catch (_) { /* response may be empty on 204 */ }
+                    displayMessage('matricula-message', msg, 'success');
                     await loadDataAndRender();
                 } else {
-                    displayMessage('matricula-message', `Error al eliminar matrícula: El servidor respondió con ${response.status}`, 'error');
+                    let errorDetail = `El servidor respondió con ${response.status}`;
+                    try {
+                        const result = await response.json();
+                        if (result.detail) errorDetail = result.detail;
+                    } catch (_) { /* non-JSON response */ }
+                    displayMessage('matricula-message', `Error al eliminar matrícula: ${errorDetail}`, 'error');
                 }
             } catch (error) {
-                displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
+                displayMessage('matricula-message', `Error de conexión al eliminar matrícula: ${error.message}`, 'error');
             }
         }
         
@@ -452,42 +481,50 @@
 
         async function loadSelects() {
             try {
-                // Carga de Profesores - RUTA ABSOLUTA CODIFICADA
                 const profResponse = await fetch("/api/profesores/");
+                if (!profResponse.ok) {
+                    const errorBody = await profResponse.text();
+                    console.error("Error al cargar profesores:", profResponse.status, errorBody);
+                    displayMessage('matricula-message', `Error al cargar profesores: servidor respondió con ${profResponse.status}`, 'error');
+                    return;
+                }
+
                 profesoresData = await profResponse.json();
-                
+
                 const selectProfesor = document.getElementById('select-profesor');
                 selectProfesor.innerHTML = '<option value="" disabled selected>--- Seleccionar ---</option>';
                 profesoresData.forEach(profesor => {
                     selectProfesor.innerHTML += `<option value="${profesor.id}">${profesor.nombre} ${profesor.apellido}</option>`;
                 });
-                
+
             } catch (error) {
                 console.error("Error al cargar selects:", error);
-                // CAMBIO: Se reporta el error más detallado posible
-                displayMessage('matricula-message', `Error al cargar profesores: ${error.message}`, 'error');
+                displayMessage('matricula-message', `Error de conexión al cargar profesores: ${error.message}`, 'error');
             }
         }
         
         async function loadAlumnosAndRenderTable() {
-             try {
-                // Carga de Alumnos (Incluye matrículas anidadas) - RUTA ABSOLUTA CODIFICADA
+            try {
                 const alumResponse = await fetch("/api/alumnos/");
+                if (!alumResponse.ok) {
+                    const errorBody = await alumResponse.text();
+                    console.error("Error al cargar alumnos:", alumResponse.status, errorBody);
+                    displayMessage('matricula-message', `Error al cargar alumnos: servidor respondió con ${alumResponse.status}`, 'error');
+                    return;
+                }
+
                 alumnosData = await alumResponse.json();
-                
-                // Actualizar el Select de Alumnos
+
                 const selectAlumno = document.getElementById('select-alumno');
                 selectAlumno.innerHTML = '<option value="" disabled selected>--- Seleccionar ---</option>';
                 alumnosData.forEach(alumno => {
                     selectAlumno.innerHTML += `<option value="${alumno.id}">${alumno.nombre} ${alumno.apellido}</option>`;
                 });
-                
-                // Renderizar la tabla con todos los datos
+
                 renderAlumnosTable(alumnosData);
             } catch (error) {
                 console.error("Error al cargar alumnos:", error);
-                // CAMBIO: Se reporta el error más detallado posible
-                displayMessage('matricula-message', `Error al cargar alumnos y tabla: ${error.message}`, 'error');
+                displayMessage('matricula-message', `Error de conexión al cargar alumnos: ${error.message}`, 'error');
             }
         }
         
