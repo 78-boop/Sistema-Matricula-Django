@@ -4,5 +4,5 @@ from . import api_urls
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/', include('matricula.urls')), 
+    path('api/', include('Matricula.urls')), 
 ]

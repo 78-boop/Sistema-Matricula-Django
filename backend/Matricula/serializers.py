@@ -14,7 +14,7 @@ class ProfesorNestedSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Profesor
-        fields = ['id', 'nombre', 'apellido', 'identificacion', 'nombre_completo']
+        fields = ['id', 'nombre', 'apellido', 'nombre_completo']
     def get_nombre_completo(self, obj):
         return f"Prof. {obj.nombre} {obj.apellido}"
 class MatriculaSerializer(serializers.ModelSerializer):
@@ -23,5 +23,5 @@ class MatriculaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Matricula
-        fields = ['id', 'alumno', 'profesor', 'curso', 'fecha_Matricula', 'alumno_data', 'profesor_data']
-        read_only_fields = ['fecha_Matricula']
+        fields = ['id', 'alumno', 'profesor', 'curso', 'fecha_matricula', 'alumno_data', 'profesor_data']
+        read_only_fields = ['fecha_matricula']
