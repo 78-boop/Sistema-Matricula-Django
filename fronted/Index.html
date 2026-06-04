@@ -174,7 +174,6 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <!-- Filas de la tabla se insertarán aquí -->
                     </tbody>
                 </table>
             </div>
@@ -182,17 +181,15 @@
     </div>
 
     <script>
-        // CAMBIO: Se elimina la variable API_BASE_URL y se codifica la ruta absoluta "/api/" directamente en las llamadas fetch.
-        // Esto resuelve los problemas de 'Failed to parse URL' en entornos de ejecución complejos.
-        
-        // Estado para almacenar datos y manejar la edición
         let alumnosData = [];
         let profesoresData = [];
-        let matriculasData = []; // Almacenará todas las matrículas planas para facilitar la edición
+        let matriculasData = [];
         let isEditing = false;
 
 
-        // --- UTILIDADES DE UI ---
+        // =====================================================================
+        // SHARED UTILITIES
+        // =====================================================================
 
         function displayMessage(containerId, message, type) {
             const container = document.getElementById(containerId);
@@ -203,12 +200,68 @@
         function formatErrors(errorObject) {
             let messages = [];
             for (const [field, errors] of Object.entries(errorObject)) {
-                // Mapea 'alumno_id' a 'Alumno' y 'profesor_id' a 'Profesor' para mensajes amigables
                 const fieldName = field.replace('_id', '').charAt(0).toUpperCase() + field.slice(1).replace('_id', '');
                 messages.push(`${fieldName}: ${errors.join(', ')}`);
             }
             return messages.join('<br>');
         }
+
+        /**
+         * Shared wrapper for all API calls. Handles JSON parsing and error
+         * formatting so individual handlers don't repeat try/catch + response
+         * checking boilerplate.
+         *
+         * Returns { ok, data } where `ok` mirrors Response.ok and `data` is
+         * the parsed JSON body (or null for 204 No Content).
+         */
+        async function apiRequest(url, { method = 'GET', body = null } = {}) {
+            const options = { method, headers: {} };
+            if (body !== null) {
+                options.headers['Content-Type'] = 'application/json';
+                options.body = JSON.stringify(body);
+            }
+            const response = await fetch(url, options);
+            const data = response.status === 204 ? null : await response.json();
+            return { ok: response.ok, status: response.status, data };
+        }
+
+        /**
+         * Shared confirm-and-delete flow used by both handleDeleteAlumno and
+         * handleDeleteMatricula.
+         */
+        async function confirmAndDelete(entityLabel, entityId, apiUrl, messageContainerId) {
+            if (!confirm(`¿Está seguro de eliminar ${entityLabel} con ID ${entityId}?`)) return;
+
+            try {
+                const { ok, status } = await apiRequest(apiUrl, { method: 'DELETE' });
+                if (ok) {
+                    displayMessage(messageContainerId, `${entityLabel} ${entityId} eliminado con éxito.`, 'success');
+                    await loadDataAndRender();
+                } else {
+                    displayMessage(messageContainerId, `Error al eliminar ${entityLabel}: El servidor respondió con ${status}`, 'error');
+                }
+            } catch (error) {
+                displayMessage(messageContainerId, `Error de conexión: ${error.message}`, 'error');
+            }
+        }
+
+        /**
+         * Populate a <select> element with options built from an array of items.
+         * Eliminates the repeated innerHTML-building loop used for both the
+         * alumno and profesor selects.
+         */
+        function populateSelect(selectId, items, labelFn) {
+            const select = document.getElementById(selectId);
+            select.innerHTML = '<option value="" disabled selected>--- Seleccionar ---</option>';
+            items.forEach(item => {
+                select.innerHTML += `<option value="${item.id}">${labelFn(item)}</option>`;
+            });
+        }
+
+
+        // =====================================================================
+        // EDIT-MODE TOGGLE
+        // =====================================================================
 
         function toggleEditMode(editing, matriculaId = null, alumnoId = null, profesorId = null, curso = '') {
             isEditing = editing;
@@ -221,15 +274,12 @@
                 editIndicator.innerHTML = '✏️ Editando Matrícula';
                 submitBtn.textContent = 'Guardar Cambios';
                 cancelBtn.classList.remove('hidden');
-                selectAlumno.disabled = true; // No se cambia el alumno en la edición de matrícula
+                selectAlumno.disabled = true;
                 document.getElementById('matricula_id_to_edit').value = matriculaId;
                 document.getElementById('select-alumno').value = alumnoId;
                 document.getElementById('select-profesor').value = profesorId;
                 document.getElementById('input-curso').value = curso;
-                
-                // Mueve la vista al formulario de edición
                 document.getElementById('matricula-form').scrollIntoView({ behavior: 'smooth' });
-
             } else {
                 editIndicator.innerHTML = '📝';
                 submitBtn.textContent = 'Matricular Alumno';
@@ -245,79 +295,54 @@
         });
 
 
-        // --- CARTA DE CREACIÓN DE ALUMNO ---
+        // =====================================================================
+        // FORM HANDLERS (now use apiRequest to avoid duplicated fetch logic)
+        // =====================================================================
 
         document.getElementById('create-alumno-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const nombre = document.getElementById('nombre_alumno').value;
-            const apellido = document.getElementById('apellido_alumno').value;
-            const codigo = document.getElementById('codigo_alumno').value;
-            const fecha_nacimiento = document.getElementById('fecha_nacimiento_alumno').value;
-
-            const payload = { nombre, apellido, codigo, fecha_nacimiento };
+            const payload = {
+                nombre: document.getElementById('nombre_alumno').value,
+                apellido: document.getElementById('apellido_alumno').value,
+                codigo: document.getElementById('codigo_alumno').value,
+                fecha_nacimiento: document.getElementById('fecha_nacimiento_alumno').value,
+            };
 
             try {
-                // RUTA ABSOLUTA CODIFICADA
-                const response = await fetch("/api/alumnos/", {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                const result = await response.json();
-
-                if (response.ok) {
-                    displayMessage('alumno-message', `¡Alumno ${result.nombre} ${result.apellido} creado con éxito!`, 'success');
+                const { ok, data } = await apiRequest('/api/alumnos/', { method: 'POST', body: payload });
+                if (ok) {
+                    displayMessage('alumno-message', `¡Alumno ${data.nombre} ${data.apellido} creado con éxito!`, 'success');
                     document.getElementById('create-alumno-form').reset();
-                    // Recargar datos y actualizar Select
-                    await loadDataAndRender(); 
+                    await loadDataAndRender();
                 } else {
-                    displayMessage('alumno-message', `Error al crear alumno: ${formatErrors(result)}`, 'error');
+                    displayMessage('alumno-message', `Error al crear alumno: ${formatErrors(data)}`, 'error');
                 }
             } catch (error) {
                 displayMessage('alumno-message', `Error de conexión: ${error.message}`, 'error');
             }
         });
 
-
-        // --- CARTA DE MATRICULACIÓN / EDICIÓN ---
-
         document.getElementById('matricula-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            
-            const alumnoId = document.getElementById('select-alumno').value;
-            const profesorId = document.getElementById('select-profesor').value;
-            const curso = document.getElementById('input-curso').value;
             const matriculaId = document.getElementById('matricula_id_to_edit').value;
-
-            // Este es el payload CLAVE, que usa los IDs que el serializador espera
             const payload = {
-                alumno_id: parseInt(alumnoId),
-                profesor_id: parseInt(profesorId),
-                curso: curso,
+                alumno_id: parseInt(document.getElementById('select-alumno').value),
+                profesor_id: parseInt(document.getElementById('select-profesor').value),
+                curso: document.getElementById('input-curso').value,
             };
 
             const method = isEditing ? 'PUT' : 'POST';
-            // RUTA ABSOLUTA CODIFICADA
-            const url = isEditing ? `/api/matricular/${matriculaId}/` : "/api/matricular/";
+            const url = isEditing ? `/api/matricular/${matriculaId}/` : '/api/matricular/';
 
             try {
-                const response = await fetch(url, {
-                    method: method,
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-
-                const result = await response.json();
-
-                if (response.ok) {
+                const { ok, data } = await apiRequest(url, { method, body: payload });
+                if (ok) {
                     const action = isEditing ? 'actualizada' : 'creada';
                     displayMessage('matricula-message', `¡Matrícula ${action} con éxito!`, 'success');
-                    toggleEditMode(false); // Sale de modo edición
-                    await loadDataAndRender(); 
+                    toggleEditMode(false);
+                    await loadDataAndRender();
                 } else {
-                    // Muestra el error de validación del backend (ej: alumno ya matriculado)
-                    displayMessage('matricula-message', `Error al procesar: ${formatErrors(result)}`, 'error');
+                    displayMessage('matricula-message', `Error al procesar: ${formatErrors(data)}`, 'error');
                 }
             } catch (error) {
                 displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
@@ -325,17 +350,18 @@
         });
 
 
-        // --- LÓGICA DE LA TABLA ---
+        // =====================================================================
+        // TABLE RENDERING
+        // =====================================================================
 
         function renderAlumnosTable(alumnos) {
             const tbody = document.querySelector('#alumnos-table tbody');
             tbody.innerHTML = '';
-            matriculasData = []; // Limpiar para el rellenado
+            matriculasData = [];
 
             alumnos.forEach(alumno => {
                 const nombreCompleto = `${alumno.nombre} ${alumno.apellido}`;
                 
-                // Si el alumno no tiene matrículas, crea una fila simple
                 if (!alumno.matricula_set || alumno.matricula_set.length === 0) {
                     const row = tbody.insertRow();
                     row.innerHTML = `
@@ -347,15 +373,12 @@
                         <td><button class="btn btn-danger btn-sm" onclick="handleDeleteAlumno(${alumno.id})">Eliminar Alumno</button></td>
                     `;
                 } else {
-                    // Para cada matrícula, creamos una fila (o la primera usa los datos del alumno)
                     alumno.matricula_set.forEach((matricula, index) => {
-                        matriculasData.push(matricula); // Guardar para edición
+                        matriculasData.push(matricula);
                         
                         const profesorNombre = matricula.profesor ? `${matricula.profesor.nombre} ${matricula.profesor.apellido}` : 'N/A';
-                        
                         const row = tbody.insertRow();
                         
-                        // Solo mostramos ID, Código y Nombre en la primera fila de un alumno con varias matrículas
                         if (index === 0) {
                             row.innerHTML += `
                                 <td>${alumno.id}</td>
@@ -363,11 +386,9 @@
                                 <td>${nombreCompleto}</td>
                             `;
                         } else {
-                            // Celdas vacías para las matrículas subsiguientes
                             row.innerHTML += `<td></td><td></td><td></td>`;
                         }
                         
-                        // Celdas específicas de la matrícula
                         row.innerHTML += `
                             <td>${matricula.curso}</td>
                             <td>${profesorNombre}</td>
@@ -377,7 +398,6 @@
                             </td>
                         `;
                         
-                        // Si el alumno tiene múltiples matrículas, fusiona las celdas del alumno
                         if (alumno.matricula_set.length > 1 && index === 0) {
                              row.cells[0].rowSpan = alumno.matricula_set.length;
                              row.cells[1].rowSpan = alumno.matricula_set.length;
@@ -389,49 +409,26 @@
         }
 
 
-        // --- HANDLERS DE ACCIÓN ---
+        // =====================================================================
+        // ACTION HANDLERS (now delegate to shared confirmAndDelete)
+        // =====================================================================
 
         async function handleDeleteAlumno(alumnoId) {
-            if (!confirm(`¿Está seguro de eliminar al Alumno con ID ${alumnoId}? Esto eliminará también todas sus matrículas asociadas.`)) return;
-
-            try {
-                // RUTA ABSOLUTA CODIFICADA
-                const response = await fetch(`/api/alumnos/${alumnoId}/`, {
-                    method: 'DELETE',
-                });
-
-                if (response.ok) {
-                    displayMessage('matricula-message', `Alumno ${alumnoId} y sus matrículas eliminados con éxito.`, 'success');
-                    await loadDataAndRender();
-                } else {
-                    displayMessage('matricula-message', `Error al eliminar alumno: El servidor respondió con ${response.status}`, 'error');
-                }
-            } catch (error) {
-                displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
-            }
+            await confirmAndDelete(
+                'al Alumno', alumnoId,
+                `/api/alumnos/${alumnoId}/`,
+                'matricula-message'
+            );
         }
 
         async function handleDeleteMatricula(matriculaId) {
-            if (!confirm(`¿Está seguro de eliminar la Matrícula con ID ${matriculaId}?`)) return;
-
-            try {
-                // RUTA ABSOLUTA CODIFICADA
-                const response = await fetch(`/api/matricular/${matriculaId}/`, {
-                    method: 'DELETE',
-                });
-
-                if (response.ok) {
-                    displayMessage('matricula-message', `Matrícula ${matriculaId} eliminada con éxito.`, 'success');
-                    await loadDataAndRender();
-                } else {
-                    displayMessage('matricula-message', `Error al eliminar matrícula: El servidor respondió con ${response.status}`, 'error');
-                }
-            } catch (error) {
-                displayMessage('matricula-message', `Error de conexión: ${error.message}`, 'error');
-            }
+            await confirmAndDelete(
+                'la Matrícula', matriculaId,
+                `/api/matricular/${matriculaId}/`,
+                'matricula-message'
+            );
         }
         
-        // Lógica para cargar los datos en el formulario de edición
         function handleEditMatricula(matriculaId, alumnoId) {
             const matricula = matriculasData.find(m => m.id === matriculaId);
             
@@ -440,53 +437,38 @@
                 return;
             }
 
-            // Busca la ID del profesor para el select
             const profesorId = matricula.profesor ? matricula.profesor.id : '';
-            
-            // Entra en modo edición
             toggleEditMode(true, matriculaId, alumnoId, profesorId, matricula.curso);
         }
 
 
-        // --- CARGA DE DATOS INICIAL ---
+        // =====================================================================
+        // DATA LOADING (now uses apiRequest + populateSelect)
+        // =====================================================================
 
         async function loadSelects() {
             try {
-                // Carga de Profesores - RUTA ABSOLUTA CODIFICADA
-                const profResponse = await fetch("/api/profesores/");
-                profesoresData = await profResponse.json();
-                
-                const selectProfesor = document.getElementById('select-profesor');
-                selectProfesor.innerHTML = '<option value="" disabled selected>--- Seleccionar ---</option>';
-                profesoresData.forEach(profesor => {
-                    selectProfesor.innerHTML += `<option value="${profesor.id}">${profesor.nombre} ${profesor.apellido}</option>`;
-                });
-                
+                const { ok, data } = await apiRequest('/api/profesores/');
+                if (ok) {
+                    profesoresData = data;
+                    populateSelect('select-profesor', profesoresData, p => `${p.nombre} ${p.apellido}`);
+                }
             } catch (error) {
                 console.error("Error al cargar selects:", error);
-                // CAMBIO: Se reporta el error más detallado posible
                 displayMessage('matricula-message', `Error al cargar profesores: ${error.message}`, 'error');
             }
         }
         
         async function loadAlumnosAndRenderTable() {
              try {
-                // Carga de Alumnos (Incluye matrículas anidadas) - RUTA ABSOLUTA CODIFICADA
-                const alumResponse = await fetch("/api/alumnos/");
-                alumnosData = await alumResponse.json();
-                
-                // Actualizar el Select de Alumnos
-                const selectAlumno = document.getElementById('select-alumno');
-                selectAlumno.innerHTML = '<option value="" disabled selected>--- Seleccionar ---</option>';
-                alumnosData.forEach(alumno => {
-                    selectAlumno.innerHTML += `<option value="${alumno.id}">${alumno.nombre} ${alumno.apellido}</option>`;
-                });
-                
-                // Renderizar la tabla con todos los datos
-                renderAlumnosTable(alumnosData);
+                const { ok, data } = await apiRequest('/api/alumnos/');
+                if (ok) {
+                    alumnosData = data;
+                    populateSelect('select-alumno', alumnosData, a => `${a.nombre} ${a.apellido}`);
+                    renderAlumnosTable(alumnosData);
+                }
             } catch (error) {
                 console.error("Error al cargar alumnos:", error);
-                // CAMBIO: Se reporta el error más detallado posible
                 displayMessage('matricula-message', `Error al cargar alumnos y tabla: ${error.message}`, 'error');
             }
         }

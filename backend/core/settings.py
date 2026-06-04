@@ -30,9 +30,6 @@ ALLOWED_HOSTS = []
 
 # Application definition
 
-# backend/core/settings.py
-# backend/core/settings.py
-
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -79,17 +76,13 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# backend/core/settings.py (Reemplaza la sección DATABASES)
-
-# backend/core/settings.py (Reemplaza la sección DATABASES)
-
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.mysql',  
-        'NAME': 'matriculadb',               
-        'USER': 'root',                       
-        'PASSWORD': 'admin',  
-        'HOST': '127.0.0.1',                  
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': 'matriculadb',
+        'USER': 'root',
+        'PASSWORD': 'admin',
+        'HOST': '127.0.0.1',
         'PORT': '3306',
     }
 }
@@ -113,17 +106,6 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-# Configuración para CORS
-import corsheaders
-
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173", 
-    "http://127.0.0.1:5173",
-]
-
-# CORS_ALLOW_ALL_ORIGINS = True
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
@@ -133,16 +115,6 @@ LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 
 USE_I18N = True
-# backend/core/settings.py (Añade esto al final)
-
-# --- CONFIGURACIÓN PARA CORS (Comunicación con el Frontend) ---
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    
-]
 
 USE_TZ = True
 
@@ -157,14 +129,23 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+
+# CORS configuration
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
 CORS_ALLOW_ALL_ORIGINS = True
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'handlers': {
         'console': {
-            'class': 'Logging.StreamHandler'
-        }
-    }
-
+            'class': 'logging.StreamHandler',
+        },
+    },
 }
